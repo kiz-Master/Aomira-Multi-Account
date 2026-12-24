@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Aomira Multi Account V2.1</title><link rel="stylesheet" href="style.css"></head>
+<body><header><div class="brand"><img src="icon.png" alt=""><div><h1>Aomira Multi Account <span>V2.1</span></h1><p>Quản lý hồ sơ đăng nhập</p></div></div><div class="actions"><button id="tray">Ẩn xuống khay</button><button id="quit">Thoát</button></div></header>
+<main><section class="overview"><div><h2>Hồ sơ của bạn</h2><p>6 hồ sơ độc lập · 3 kết nối trực tiếp + 3 HTTP proxy.</p></div><div class="counter"><strong id="count">0 / 6</strong><small>Đang hoạt động</small></div></section>
+<div id="notice" role="status" aria-live="polite"></div><section class="group"><div class="group-head"><h2>Nhóm 1 · IP mạng nhà</h2><strong id="directCount">0 / 3</strong></div><div id="directCards" class="grid" aria-label="Profile 1 đến 3"></div></section>
+<section class="group"><div class="group-head"><h2>Nhóm 2 · HTTP proxy</h2><strong id="proxyCount">0 / 3</strong></div><div id="proxyCards" class="grid" aria-label="Profile 4 đến 6"></div></section>
+<footer><span>Đăng nhập trực tiếp tại trang game. Không tự động chơi hoặc lưu mật khẩu game.</span><button id="stopAll" class="danger">Dừng tất cả</button></footer></main>
+<dialog id="settings"><form id="form"><div class="dialog-head"><h2>Cấu hình profile</h2><button type="button" id="cancel" aria-label="Đóng">✕</button></div>
+<label>Tên hiển thị<input id="name" maxlength="50" required></label>
+<label class="toggle"><input type="checkbox" id="enabled"> Sử dụng HTTP proxy</label>
+<fieldset id="proxyFields"><div class="pair"><label>IP / Host<input id="host" placeholder="proxy.example.com"></label><label>Cổng (Port)<input id="port" type="number" min="1" max="65535"></label></div>
+<label>Tên đăng nhập proxy<input id="username" autocomplete="off"></label>
+<label>Mật khẩu proxy<input id="password" type="password" autocomplete="new-password" maxlength="1024"></label><small id="passwordHint"></small>
+<p class="muted">Mật khẩu proxy được mã hóa bằng Windows. Không dùng proxy để vượt giới hạn hoặc nội quy game.</p></fieldset>
+<div id="formError" role="alert"></div><div class="dialog-foot"><button type="button" id="cancel2">Hủy</button><button class="primary" type="submit" id="save">Lưu cấu hình</button></div></form></dialog>
+<script src="renderer.js"></script></body></html>

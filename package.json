@@ -1,0 +1,23 @@
+{
+  "name": "aomira-multi-account-v2",
+  "productName": "Aomira Multi Account V2",
+  "version": "2.1.0",
+  "description": "Trình quản lý hồ sơ trình duyệt độc lập cho Windows",
+  "author": "Aomira Multi Account V2 community project",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check config.js && npm test",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {"electron": "^45.0.0", "electron-builder": "^26.0.0"},
+  "build": {
+    "appId": "local.aomira.manager.v2",
+    "directories": {"output": "dist"},
+    "files": ["main.js", "config.js", "preload.js", "renderer.js", "index.html", "style.css", "icon.png", "package.json"],
+    "win": {"target": "nsis", "icon": "icon.ico", "signAndEditExecutable": false},
+    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true}
+  }
+}
