@@ -1,0 +1,126 @@
+name: Build Windows EXE and Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '*.js'
+      - '*.html'
+      - '*.css'
+      - '*.png'
+      - '*.ico'
+      - 'test/**'
+      - '.github/workflows/windows-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected version X.Y.Z in package.json' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          if (Test-Path package-lock.json) {
+            npm ci --no-audit --no-fund
+          } else {
+            npm install --no-audit --no-fund
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate source
+        run: npm run check
+      - name: Build unsigned NSIS installer (x64)
+        run: npm run dist -- --publish never
+      - name: Prepare installer and SHA-256 checksum
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath dist -File -Filter '*.exe')
+          if ($files.Count -ne 1) { throw "Expected exactly one installer in dist, received $($files.Count)" }
+          New-Item -ItemType Directory -Path release-assets -Force | Out-Null
+          $version = "${{ steps.version.outputs.version }}"
+          $name = "Aomira-Multi-Account-Setup-$version-x64.exe"
+          $file = Join-Path release-assets $name
+          Copy-Item -LiteralPath $files[0].FullName -Destination $file
+          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Path release-assets/SHA256SUMS.txt -Encoding ascii
+      - name: Store build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Check if this version already exists
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; no files will be overwritten. Increase package.json version for a new release."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download tested installer
+        if: steps.check.outputs.publish == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-installer
+          path: release-assets
+      - name: Verify installer and publish release
+        if: steps.check.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          installer="Aomira-Multi-Account-Setup-$VERSION-x64.exe"
+          (cd release-assets && sha256sum -c SHA256SUMS.txt)
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists without a release; refusing to publish to an unverified tag."
+            exit 1
+          fi
+          gh release create "$tag" "release-assets/$installer" "release-assets/SHA256SUMS.txt" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Aomira Multi Account V$VERSION" \
+            --notes "Windows 64-bit NSIS installer. Unsigned build; verify SHA256SUMS.txt before installing. Source checks passed. Unofficial desktop wrapper for the game website."
